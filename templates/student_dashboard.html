@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0">Student Portal</h3>
+    <form class="d-flex" method="GET" action="{{ url_for('main.student_dashboard') }}">
+        <label class="visually-hidden" for="student-search">Search course or exam</label>
+        <input id="student-search" type="text" name="q" value="{{ q }}" class="form-control form-control-sm me-2" placeholder="Search course or exam...">
+        <label class="visually-hidden" for="student-exam-type">Filter by examination type</label>
+        <select id="student-exam-type" name="exam_type" class="form-select form-select-sm me-2" style="width: 150px;">
+            <option value="">All Types</option>
+            <option value="Viva" {% if exam_type_filter == 'Viva' %}selected{% endif %}>Viva</option>
+            <option value="Practical" {% if exam_type_filter == 'Practical' %}selected{% endif %}>Practical</option>
+            <option value="Project Demo" {% if exam_type_filter == 'Project Demo' %}selected{% endif %}>Project Demo</option>
+            <option value="Assessment" {% if exam_type_filter == 'Assessment' %}selected{% endif %}>Assessment</option>
+        </select>
+        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    </form>
+</div>
+
+<div class="row row-cols-2 row-cols-md-5 g-3 mb-4">
+    <div class="col">
+        <div class="card stat-card p-3 shadow-sm h-100">
+            <div class="text-muted small">Available Exams</div>
+            <div class="fs-4 fw-bold">{{ exams|length }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card stat-card p-3 shadow-sm h-100">
+            <div class="text-muted small">Available Slots</div>
+            <div class="fs-4 fw-bold">{{ available_slots_count }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card stat-card p-3 shadow-sm h-100">
+            <div class="text-muted small">Upcoming Exams</div>
+            <div class="fs-4 fw-bold">{{ upcoming_bookings|length }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card stat-card p-3 shadow-sm h-100">
+            <div class="text-muted small">Booked Slots</div>
+            <div class="fs-4 fw-bold">{{ my_bookings|length }}</div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card stat-card p-3 shadow-sm h-100">
+            <div class="text-muted small">Published Results</div>
+            <div class="fs-4 fw-bold">{{ completed_bookings|length }}</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">Available Examinations & Slot Booking</div>
+            <div class="card-body">
+                {% for e in exams %}
+                <div class="border rounded p-3 mb-3 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="mb-0 fw-bold">{{ e.course.code }} - {{ e.name }}</h6>
+                            <span class="text-muted small">Type: {{ e.exam_type }} | Duration: {{ e.duration }} mins | Max Marks: {{ e.max_marks }} | Booking Window: {{ e.booking_start or 'N/A' }} to {{ e.booking_end or 'N/A' }}</span>
+                        </div>
+                        <span class="badge bg-info text-dark">{{ e.status }}</span>
+                    </div>
+
+                    {% if booking_eligibility[e.id].eligible %}
+                        {% if e.id in booked_exam_ids %}
+                            <div class="alert alert-success py-1 px-2 small mb-0">You already have an active or completed booking for this examination.</div>
+                        {% else %}
+                            <table class="table table-sm table-bordered mt-2 mb-0 align-middle">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Slot Date</th>
+                                        <th scope="col">Time</th>
+                                        <th scope="col">Examiner</th>
+                                        <th scope="col">Available Seats</th>
+                                        <th scope="col">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for s in e.slots %}
+                                    <tr>
+                                        <td>{{ s.slot_date }}</td>
+                                        <td>{{ s.start_time }} - {{ s.end_time }}</td>
+                                        <td>{{ s.examiner.full_name }}</td>
+                                        <td>{{ s.available_seats }} / {{ s.capacity }}</td>
+                                        <td>
+                                            {% if s.available_seats > 0 and s.status == 'Available' %}
+                                            <form method="POST">
+                    {{ csrf_field() }}
+                                                <input type="hidden" name="action" value="book_slot">
+                                                <input type="hidden" name="slot_id" value="{{ s.id }}">
+                                                <button type="submit" class="btn btn-sm btn-primary py-0" aria-label="Book slot {{ s.id }} for {{ e.name }}">Book Slot</button>
+                                            </form>
+                                            {% else %}
+                                                <span class="badge bg-secondary">Full</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr><td colspan="5" class="text-center text-muted small">No slots published yet.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% endif %}
+                    {% else %}
+                        {% if e.status == 'Booking Open' %}
+                            <div class="text-warning small">Slot booking is unavailable outside the configured booking window.</div>
+                        {% else %}
+                            <div class="text-muted small">Slot booking is unavailable during the {{ e.status }} phase.</div>
+                        {% endif %}
+                    {% endif %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center mb-0">No examinations match your filter.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">Published Examination Results & Feedback</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Examination</th>
+                            <th scope="col">Examiner</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Marks Obtained</th>
+                            <th scope="col">Remarks / Feedback</th>
+                            <th scope="col">Scorecard</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in completed_bookings %}
+                        <tr>
+                            <td class="fw-semibold">{{ b.slot.examination.name }}</td>
+                            <td>{{ b.slot.examiner.full_name }}</td>
+                            <td>{{ b.slot.slot_date }}</td>
+                            <td><span class="badge bg-success">{{ b.total_marks }} / {{ b.slot.examination.max_marks }}</span></td>
+                            <td>{{ b.remarks or 'N/A' }}</td>
+                            <td>
+                                <a href="{{ url_for('main.student_scorecard', booking_id=b.id) }}" class="btn btn-sm btn-outline-primary py-0">Scorecard</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted">No published results yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">Upcoming Schedule & Active Bookings</div>
+            <div class="card-body">
+                {% for b in upcoming_bookings %}
+                <div class="border-bottom pb-2 mb-2">
+                    <div class="fw-semibold">{{ b.slot.examination.name }}</div>
+                    <div class="small text-muted">Date: {{ b.slot.slot_date }} | {{ b.slot.start_time }} - {{ b.slot.end_time }}</div>
+                    <div class="small text-muted mb-2">Examiner: {{ b.slot.examiner.full_name }}</div>
+                    {% if booking_eligibility[b.slot.examination.id].eligible %}
+                    <form method="POST">
+                    {{ csrf_field() }}
+                        <input type="hidden" name="action" value="cancel_booking">
+                        <input type="hidden" name="booking_id" value="{{ b.id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger py-0"
+                                aria-label="Cancel booking for {{ b.slot.examination.name }} on {{ b.slot.slot_date }}">
+                            Cancel Booking
+                        </button>
+                    </form>
+                    {% else %}
+                        <span class="badge bg-secondary">Cancellation Deadline Passed</span>
+                    {% endif %}
+                </div>
+                {% else %}
+                <div class="text-muted small">No upcoming scheduled exams.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">Complete Booking History</div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush small">
+                    {% for b in my_bookings %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                            <div class="fw-semibold">#{{ b.id }} - {{ b.slot.examination.name }}</div>
+                            <div class="text-muted">{{ b.slot.slot_date }} ({{ b.slot.start_time }})</div>
+                        </div>
+                        <span class="badge bg-secondary">{{ b.status }}</span>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted px-0">No booking history found.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">Edit Student Profile</div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="action" value="update_profile">
+                    <div class="mb-2">
+                        <label class="form-label small" for="student-full-name">Full Name</label>
+                        <input id="student-full-name" type="text" name="full_name" value="{{ student.full_name }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small" for="student-department">Department / Program</label>
+                        <input id="student-department" type="text" name="department" value="{{ student.department or '' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small" for="student-contact">Contact Number</label>
+                        <input id="student-contact" type="text" name="contact" value="{{ student.contact or '' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-secondary w-100">Save Profile</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

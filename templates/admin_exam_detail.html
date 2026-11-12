@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4>Manage Examination: {{ exam.name }} ({{ exam.course.code }})</h4>
+    <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-sm btn-secondary">Back to Dashboard</a>
+</div>
+
+<div class="row">
+    <div class="col-md-5 mb-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">Examination Settings, Timeline & Phase</div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="action" value="update_status">
+                    <div class="mb-2">
+                        <label for="timeline-exam-name" class="form-label small">Exam Name</label>
+                        <input id="timeline-exam-name" type="text" name="name" value="{{ exam.name }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="timeline-exam-type" class="form-label small">Type</label>
+                            <select id="timeline-exam-type" name="exam_type" class="form-select form-select-sm">
+                                <option value="Viva" {% if exam.exam_type == 'Viva' %}selected{% endif %}>Viva</option>
+                                <option value="Practical" {% if exam.exam_type == 'Practical' %}selected{% endif %}>Practical</option>
+                                <option value="Project Demo" {% if exam.exam_type == 'Project Demo' %}selected{% endif %}>Project Demo</option>
+                                <option value="Assessment" {% if exam.exam_type == 'Assessment' %}selected{% endif %}>Assessment</option>
+                            </select>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="timeline-exam-duration" class="form-label small">Duration ( mins )</label>
+                            <input id="timeline-exam-duration" type="number" name="duration" value="{{ exam.duration }}" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="timeline-exam-max-marks" class="form-label small">Max Marks</label>
+                            <input id="timeline-exam-max-marks" type="number" step="0.5" name="max_marks" value="{{ exam.max_marks }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="timeline-status" class="form-label small">Current Phase</label>
+                            <select id="timeline-status" name="status" class="form-select form-select-sm">
+                                <option value="Draft" {% if exam.status == 'Draft' %}selected{% endif %}>Draft (All Closed)</option>
+                                <option value="Slot Creation" {% if exam.status == 'Slot Creation' %}selected{% endif %}>Open Slot Creation</option>
+                                <option value="Booking Open" {% if exam.status == 'Booking Open' %}selected{% endif %}>Open Student Booking</option>
+                                <option value="Closed" {% if exam.status == 'Closed' %}selected{% endif %}>Close Booking</option>
+                                <option value="Completed" {% if exam.status == 'Completed' %}selected{% endif %}>Completed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="timeline-slot-start" class="form-label small">Slot Creation Start</label>
+                            <input id="timeline-slot-start" type="date" name="slot_start" value="{{ exam.slot_start or '' }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="timeline-slot-end" class="form-label small">Slot Creation End</label>
+                            <input id="timeline-slot-end" type="date" name="slot_end" value="{{ exam.slot_end or '' }}" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="timeline-booking-start" class="form-label small">Booking Start</label>
+                            <input id="timeline-booking-start" type="date" name="booking_start" value="{{ exam.booking_start or '' }}" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="timeline-booking-end" class="form-label small">Booking End</label>
+                            <input id="timeline-booking-end" type="date" name="booking_end" value="{{ exam.booking_end or '' }}" class="form-control form-control-sm">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary w-100">Update Examination & Phase</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">Assigned Examiners</div>
+            <div class="card-body">
+                <form method="POST" class="d-flex mb-3">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="action" value="assign_examiner">
+                    <label for="assignment-examiner" class="visually-hidden">Examiner to assign</label>
+                    <select id="assignment-examiner" name="examiner_id" class="form-select form-select-sm me-2" required>
+                        <option value="">-- Select Approved Examiner --</option>
+                        {% for ex in active_examiners %}
+                            <option value="{{ ex.id }}">{{ ex.full_name }} ({{ ex.department or 'N/A' }})</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-success">Assign</button>
+                </form>
+                <ul class="list-group list-group-flush small">
+                    {% for a in exam.assignments %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span>{{ a.examiner_user.full_name }} ({{ a.examiner_user.department or 'N/A' }})</span>
+                            <form method="POST" class="d-inline">
+                    {{ csrf_field() }}
+                                <input type="hidden" name="action" value="remove_assignment">
+                                <input type="hidden" name="assignment_id" value="{{ a.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0">Unassign</button>
+                            </form>
+                        </li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No examiners assigned yet.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7 mb-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">Evaluation Rubrics (Exam Max Marks: {{ exam.max_marks }})</div>
+            <div class="card-body">
+                <form method="POST" class="row g-2 mb-3">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="action" value="add_rubric">
+                    <div class="col-md-4">
+                        <label for="rubric-new-criterion" class="visually-hidden">Criterion name</label>
+                        <input id="rubric-new-criterion" type="text" name="criterion_name" class="form-control form-control-sm" placeholder="Criterion Name" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rubric-new-max-marks" class="visually-hidden">Maximum marks</label>
+                        <input id="rubric-new-max-marks" type="number" step="0.5" name="max_marks" class="form-control form-control-sm" placeholder="Max Marks" required>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="rubric-new-weightage" class="visually-hidden">Weight percentage</label>
+                        <input id="rubric-new-weightage" type="number" step="0.5" name="weightage" class="form-control form-control-sm" placeholder="Weight %" required>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="input-group input-group-sm">
+                            <label for="rubric-new-description" class="visually-hidden">Rubric description</label>
+                            <input id="rubric-new-description" type="text" name="description" class="form-control" placeholder="Description">
+                            <button id="add-rubric" type="submit" class="btn btn-primary">Add</button>
+                        </div>
+                    </div>
+                </form>
+
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Criterion</th>
+                            <th scope="col">Max Marks</th>
+                            <th scope="col">Weightage (%)</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in exam.rubrics %}
+                        <tr>
+                            <th scope="row">
+                                <form id="edit-rubric-{{ r.id }}" method="POST"></form>
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" form="edit-rubric-{{ r.id }}">
+                                <label for="rubric-{{ r.id }}-criterion" class="visually-hidden">Criterion name</label>
+                                <input id="rubric-{{ r.id }}-criterion" type="text" name="criterion_name" value="{{ r.criterion_name }}" class="form-control form-control-sm" form="edit-rubric-{{ r.id }}" required>
+                            </th>
+                            <td>
+                                <label for="rubric-{{ r.id }}-max-marks" class="visually-hidden">Maximum marks</label>
+                                <input id="rubric-{{ r.id }}-max-marks" type="number" step="0.5" min="0" name="max_marks" value="{{ r.max_marks }}" class="form-control form-control-sm" form="edit-rubric-{{ r.id }}" required>
+                            </td>
+                            <td>
+                                <label for="rubric-{{ r.id }}-weightage" class="visually-hidden">Weight percentage</label>
+                                <input id="rubric-{{ r.id }}-weightage" type="number" step="0.5" min="0" name="weightage" value="{{ r.weightage }}" class="form-control form-control-sm" form="edit-rubric-{{ r.id }}" required>
+                            </td>
+                            <td>
+                                <input type="hidden" name="action" value="edit_rubric" form="edit-rubric-{{ r.id }}">
+                                <input type="hidden" name="rubric_id" value="{{ r.id }}" form="edit-rubric-{{ r.id }}">
+                                <label for="rubric-{{ r.id }}-description" class="visually-hidden">Rubric description</label>
+                                <input id="rubric-{{ r.id }}-description" type="text" name="description" value="{{ r.description or '' }}" class="form-control form-control-sm" form="edit-rubric-{{ r.id }}">
+                            </td>
+                            <td>
+                                <button type="submit" form="edit-rubric-{{ r.id }}" id="save-rubric-{{ r.id }}" class="btn btn-sm btn-outline-primary py-0 mb-1">Save</button>
+                                <form method="POST" class="d-inline">
+                    {{ csrf_field() }}
+                                    <input type="hidden" name="action" value="delete_rubric">
+                                    <input type="hidden" name="rubric_id" value="{{ r.id }}">
+                                    <button id="delete-rubric-{{ r.id }}" type="submit" class="btn btn-sm btn-outline-danger py-0">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted">No rubrics defined.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header">Slots & Examiner Reassignment</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Slot ID</th>
+                            <th scope="col">Date & Time</th>
+                            <th scope="col">Current Examiner</th>
+                            <th scope="col">Reassign Examiner</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in exam.slots %}
+                        <tr>
+                            <th scope="row">#{{ s.id }}</th>
+                            <td>{{ s.slot_date }} ({{ s.start_time }}-{{ s.end_time }})</td>
+                            <td>{{ s.examiner.full_name }}</td>
+                            <td>
+                                <form method="POST" class="d-flex">
+                    {{ csrf_field() }}
+                                    <input type="hidden" name="action" value="change_slot_examiner">
+                                    <input type="hidden" name="slot_id" value="{{ s.id }}">
+                                    <label for="reassign-examiner-{{ s.id }}" class="visually-hidden">Reassign examiner for slot {{ s.id }}</label>
+                                    <select id="reassign-examiner-{{ s.id }}" name="new_examiner_id" class="form-select form-select-sm me-1" required>
+                                        {% for ex in active_examiners %}
+                                            <option value="{{ ex.id }}" {% if ex.id == s.examiner_id %}selected{% endif %}>{{ ex.full_name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button id="change-slot-examiner-{{ s.id }}" type="submit" class="btn btn-sm btn-warning">Change</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted">No slots created for this exam.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

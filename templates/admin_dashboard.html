@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0">Administrator Dashboard</h3>
+    <form class="d-flex" method="GET" action="{{ url_for('main.admin_dashboard') }}">
+        <label for="admin-search" class="visually-hidden">Search administration records</label>
+        <input id="admin-search" type="text" name="q" value="{{ q }}" class="form-control form-control-sm me-2" placeholder="Search names, IDs, or course codes...">
+        <button class="btn btn-sm btn-primary" type="submit">Search</button>
+        {% if q %}
+            <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-sm btn-outline-secondary ms-1">Reset</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Courses</div>
+            <div class="fs-4 fw-bold">{{ stats.total_courses }}</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Examinations</div>
+            <div class="fs-4 fw-bold">{{ stats.total_exams }}</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Examiners</div>
+            <div class="fs-4 fw-bold">{{ stats.total_examiners }}</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Students</div>
+            <div class="fs-4 fw-bold">{{ stats.total_students }}</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Exam Slots</div>
+            <div class="fs-4 fw-bold">{{ stats.total_slots }}</div>
+        </div>
+    </div>
+    <div class="col-md-2">
+        <div class="card stat-card p-3 shadow-sm">
+            <div class="text-muted small">Bookings</div>
+            <div class="fs-4 fw-bold">{{ stats.total_bookings }}</div>
+        </div>
+    </div>
+</div>
+
+{% if search_results %}
+<div class="card mb-4 border-primary">
+    <div class="card-header bg-primary text-white">Search Results for "{{ q }}"</div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <h6>Students ({{ search_results.students|length }})</h6>
+                <ul class="list-group list-group-flush small">
+                    {% for s in search_results.students %}
+                        <li class="list-group-item">ID #{{ s.id }} - {{ s.full_name }} ({{ s.username }})</li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No matches</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6>Examiners ({{ search_results.examiners|length }})</h6>
+                <ul class="list-group list-group-flush small">
+                    {% for ex in search_results.examiners %}
+                        <li class="list-group-item">ID #{{ ex.id }} - {{ ex.full_name }} ({{ ex.status }})</li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No matches</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6>Examinations ({{ search_results.exams|length }})</h6>
+                <ul class="list-group list-group-flush small">
+                    {% for e in search_results.exams %}
+                        <li class="list-group-item">
+                            <a href="{{ url_for('main.admin_exam_detail', exam_id=e.id) }}">ID #{{ e.id }} - {{ e.name }}</a>
+                        </li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No matches</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6>Courses ({{ search_results.courses|length }})</h6>
+                <ul class="list-group list-group-flush small">
+                    {% for c in search_results.courses %}
+                        <li class="list-group-item">ID #{{ c.id }} - {{ c.name }} ({{ c.code }})</li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No matches</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6>Bookings ({{ search_results.bookings|length }})</h6>
+                <ul class="list-group list-group-flush small">
+                    {% for b in search_results.bookings %}
+                        <li class="list-group-item">Booking #{{ b.id }} - {{ b.student.full_name }} ({{ b.status }})</li>
+                    {% else %}
+                        <li class="list-group-item text-muted">No matches</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">{% if editing_course %}Edit Course #{{ editing_course.id }}{% else %}Create / Update Course{% endif %}</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.admin_save_course') }}">
+                    {{ csrf_field() }}
+                    {% if editing_course %}
+                        <input type="hidden" name="course_id" value="{{ editing_course.id }}">
+                        <div class="mb-2 text-muted small">
+                            Editing Course ID: <strong>#{{ editing_course.id }}</strong>
+                        </div>
+                    {% endif %}
+                    <div class="mb-2">
+                        <label for="course-code" class="form-label small">Course Code</label>
+                        <input id="course-code" type="text" name="code" value="{{ editing_course.code if editing_course else '' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label for="course-name" class="form-label small">Course Name</label>
+                        <input id="course-name" type="text" name="name" value="{{ editing_course.name if editing_course else '' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label for="course-description" class="form-label small">Description</label>
+                        <input id="course-description" type="text" name="description" value="{{ (editing_course.description or '') if editing_course else '' }}" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-3">
+                        <label for="course-status" class="form-label small">Status</label>
+                        <select id="course-status" name="status" class="form-select form-select-sm">
+                            <option value="Active" {% if editing_course and editing_course.status == 'Active' %}selected{% endif %}>Active</option>
+                            <option value="Archived" {% if editing_course and editing_course.status == 'Archived' %}selected{% endif %}>Archived</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary w-100">{% if editing_course %}Update Course{% else %}Save Course{% endif %}</button>
+                    {% if editing_course %}
+                        <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-sm btn-outline-secondary w-100 mt-2">Cancel Edit</a>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">Courses Directory</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Code</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in courses %}
+                        <tr>
+                            <th scope="row">{{ c.id }}</th>
+                            <td class="fw-semibold">{{ c.code }}</td>
+                            <td>{{ c.name }}</td>
+                            <td>{{ c.description or 'N/A' }}</td>
+                            <td><span class="badge bg-secondary">{{ c.status }}</span></td>
+                            <td>
+                                <a href="{{ url_for('main.admin_dashboard', edit_course_id=c.id) }}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <form method="POST" action="{{ url_for('main.admin_delete_course', course_id=c.id) }}" class="d-inline">
+                    {{ csrf_field() }}
+                                    <button id="delete-course-{{ c.id }}" type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted">No courses created yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">{% if editing_exam %}Edit Examination #{{ editing_exam.id }}{% else %}Create / Update Examination{% endif %}</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.admin_save_exam') }}">
+                    {{ csrf_field() }}
+                    {% if editing_exam %}
+                        <input type="hidden" name="exam_id" value="{{ editing_exam.id }}">
+                        <div class="mb-2 text-muted small">
+                            Editing Examination ID: <strong>#{{ editing_exam.id }}</strong>
+                        </div>
+                    {% endif %}
+                    <div class="mb-2">
+                        <label for="exam-course-id" class="form-label small">Course</label>
+                        <select id="exam-course-id" name="course_id" class="form-select form-select-sm" required>
+                            {% for c in courses %}
+                                <option value="{{ c.id }}" {% if editing_exam and editing_exam.course_id == c.id %}selected{% endif %}>{{ c.code }} - {{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label for="exam-name" class="form-label small">Exam Name</label>
+                        <input id="exam-name" type="text" name="name" value="{{ editing_exam.name if editing_exam else '' }}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="exam-type" class="form-label small">Type</label>
+                            <select id="exam-type" name="exam_type" class="form-select form-select-sm">
+                                <option value="Viva" {% if editing_exam and editing_exam.exam_type == 'Viva' %}selected{% endif %}>Viva</option>
+                                <option value="Practical" {% if editing_exam and editing_exam.exam_type == 'Practical' %}selected{% endif %}>Practical</option>
+                                <option value="Project Demo" {% if editing_exam and editing_exam.exam_type == 'Project Demo' %}selected{% endif %}>Project Demo</option>
+                                <option value="Assessment" {% if editing_exam and editing_exam.exam_type == 'Assessment' %}selected{% endif %}>Assessment</option>
+                            </select>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="exam-duration" class="form-label small">Duration ( mins )</label>
+                            <input id="exam-duration" type="number" name="duration" class="form-control form-control-sm" value="{{ editing_exam.duration if editing_exam else 30 }}" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="exam-max-marks" class="form-label small">Max Marks</label>
+                            <input id="exam-max-marks" type="number" step="0.5" name="max_marks" class="form-control form-control-sm" value="{{ editing_exam.max_marks if editing_exam else 100 }}" required>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="exam-status" class="form-label small">Phase Status</label>
+                            <select id="exam-status" name="status" class="form-select form-select-sm">
+                                <option value="Draft" {% if editing_exam and editing_exam.status == 'Draft' %}selected{% endif %}>Draft</option>
+                                <option value="Slot Creation" {% if editing_exam and editing_exam.status == 'Slot Creation' %}selected{% endif %}>Slot Creation</option>
+                                <option value="Booking Open" {% if editing_exam and editing_exam.status == 'Booking Open' %}selected{% endif %}>Booking Open</option>
+                                <option value="Closed" {% if editing_exam and editing_exam.status == 'Closed' %}selected{% endif %}>Closed</option>
+                                <option value="Completed" {% if editing_exam and editing_exam.status == 'Completed' %}selected{% endif %}>Completed</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-2">
+                            <label for="exam-slot-start" class="form-label small">Slot Creation Start</label>
+                            <input id="exam-slot-start" type="date" name="slot_start" value="{{ (editing_exam.slot_start or '') if editing_exam else '' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6 mb-2">
+                            <label for="exam-slot-end" class="form-label small">Slot Creation End</label>
+                            <input id="exam-slot-end" type="date" name="slot_end" value="{{ (editing_exam.slot_end or '') if editing_exam else '' }}" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="exam-booking-start" class="form-label small">Booking Start</label>
+                            <input id="exam-booking-start" type="date" name="booking_start" value="{{ (editing_exam.booking_start or '') if editing_exam else '' }}" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="exam-booking-end" class="form-label small">Booking End</label>
+                            <input id="exam-booking-end" type="date" name="booking_end" value="{{ (editing_exam.booking_end or '') if editing_exam else '' }}" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary w-100">{% if editing_exam %}Update Examination{% else %}Save Examination{% endif %}</button>
+                    {% if editing_exam %}
+                        <a href="{{ url_for('main.admin_dashboard') }}" class="btn btn-sm btn-outline-secondary w-100 mt-2">Cancel Edit</a>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">Examinations Management</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Course</th>
+                            <th scope="col">Exam Name</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Max Marks</th>
+                            <th scope="col">Timeline Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in exams %}
+                        <tr>
+                            <th scope="row">{{ e.id }}</th>
+                            <td>{{ e.course.code }}</td>
+                            <td class="fw-semibold">{{ e.name }}</td>
+                            <td>{{ e.exam_type }}</td>
+                            <td>{{ e.max_marks }}</td>
+                            <td><span class="badge bg-info text-dark">{{ e.status }}</span></td>
+                            <td>
+                                <a href="{{ url_for('main.admin_dashboard', edit_exam_id=e.id) }}" class="btn btn-sm btn-outline-secondary me-1">Edit</a>
+                                <a href="{{ url_for('main.admin_exam_detail', exam_id=e.id) }}" class="btn btn-sm btn-outline-primary me-1">Configure / Rubrics</a>
+                                <form method="POST" action="{{ url_for('main.admin_delete_exam', exam_id=e.id) }}" class="d-inline">
+                    {{ csrf_field() }}
+                                    <button id="delete-exam-{{ e.id }}" type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center text-muted">No examinations configured yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">Add Examiner Directly</div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('main.admin_add_examiner') }}">
+                    {{ csrf_field() }}
+                    <div class="mb-2">
+                        <label for="examiner-username" class="form-label small">Username</label>
+                        <input id="examiner-username" type="text" name="username" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label for="examiner-password" class="form-label small">Password</label>
+                        <input id="examiner-password" type="password" name="password" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label for="examiner-full-name" class="form-label small">Full Name</label>
+                        <input id="examiner-full-name" type="text" name="full_name" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label for="examiner-email" class="form-label small">Email</label>
+                        <input id="examiner-email" type="email" name="email" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="examiner-department" class="form-label small">Department</label>
+                            <input id="examiner-department" type="text" name="department" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="examiner-contact" class="form-label small">Contact</label>
+                            <input id="examiner-contact" type="text" name="contact" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-success w-100">Add & Approve Examiner</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header">Examiner Approvals & Directory</div>
+            <div class="card-body table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Name</th>
+                            <th scope="col">Department</th>
+                            <th scope="col">Contact</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Manage Access</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ex in examiners %}
+                        <tr>
+                            <th scope="row">{{ ex.id }}</th>
+                            <td>{{ ex.full_name }} ({{ ex.username }})</td>
+                            <td>{{ ex.department or 'N/A' }}</td>
+                            <td>{{ ex.contact or 'N/A' }}</td>
+                            <td>
+                                {% if ex.status == 'Active' %}
+                                    <span class="badge bg-success">Active</span>
+                                {% elif ex.status == 'Pending' %}
+                                    <span class="badge bg-warning text-dark">Pending</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Deactivated</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('main.admin_examiner_status', user_id=ex.id) }}" class="d-inline">
+                    {{ csrf_field() }}
+                                    <input type="hidden" name="status" value="Active">
+                                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('main.admin_examiner_status', user_id=ex.id) }}" class="d-inline">
+                    {{ csrf_field() }}
+                                    <input type="hidden" name="status" value="Deactivated">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted">No examiners registered.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">Registered Students Directory</div>
+    <div class="card-body table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Student ID</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Department</th>
+                    <th scope="col">Contact</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for st in students %}
+                <tr>
+                    <th scope="row">#{{ st.id }}</th>
+                    <td class="fw-semibold">{{ st.full_name }}</td>
+                    <td>{{ st.username }}</td>
+                    <td>{{ st.email }}</td>
+                    <td>{{ st.department or 'N/A' }}</td>
+                    <td>{{ st.contact or 'N/A' }}</td>
+                    <td><span class="badge bg-success">{{ st.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center text-muted">No students registered yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">All Examination Slots</div>
+    <div class="card-body table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Slot ID</th>
+                    <th scope="col">Examination</th>
+                    <th scope="col">Assigned Examiner</th>
+                    <th scope="col">Date & Time</th>
+                    <th scope="col">Seats (Avail / Cap)</th>
+                    <th scope="col">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in slots %}
+                <tr>
+                    <th scope="row">#{{ s.id }}</th>
+                    <td>{{ s.examination.name }}</td>
+                    <td>{{ s.examiner.full_name }}</td>
+                    <td>{{ s.slot_date }} | {{ s.start_time }} - {{ s.end_time }}</td>
+                    <td>{{ s.available_seats }} / {{ s.capacity }}</td>
+                    <td><span class="badge bg-secondary">{{ s.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted">No slots created yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">All Student Bookings & Historical Records</div>
+    <div class="card-body table-responsive">
+        <table class="table table-sm table-hover align-middle">
+            <thead>
+                <tr>
+                    <th scope="col">Booking ID</th>
+                    <th scope="col">Student</th>
+                    <th scope="col">Examination</th>
+                    <th scope="col">Examiner</th>
+                    <th scope="col">Slot Schedule</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Score</th>
+                    <th scope="col">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr>
+                    <th scope="row">#{{ b.id }}</th>
+                    <td>{{ b.student.full_name }} (ID #{{ b.student.id }})</td>
+                    <td>{{ b.slot.examination.name }}</td>
+                    <td>{{ b.slot.examiner.full_name }}</td>
+                    <td>{{ b.slot.slot_date }} ({{ b.slot.start_time }}-{{ b.slot.end_time }})</td>
+                    <td><span class="badge bg-primary">{{ b.status }}</span></td>
+                    <td>{{ b.total_marks if b.total_marks is not none else '-' }}</td>
+                    <td>
+                        {% if b.status == 'Booked' %}
+                            <a href="{{ url_for('main.admin_reschedule_booking', booking_id=b.id) }}" class="btn btn-sm btn-outline-warning">Reschedule</a>
+                        {% else %}
+                            <span class="text-muted small">Locked</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted">No bookings recorded.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

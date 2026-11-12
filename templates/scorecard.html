@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9">
+        <div class="card shadow-sm border-0 mb-4" id="scorecard-area">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                <div>
+                    <h5 class="mb-0 fw-bold">Examination Scorecard & Result Statement</h5>
+                    <small class="text-light opacity-75">Examination Management Portal (EMP)</small>
+                </div>
+                <span class="badge bg-success fs-6">Verified & Published</span>
+            </div>
+            <div class="card-body p-4">
+                <div class="row border-bottom pb-3 mb-3">
+                    <div class="col-md-6">
+                        <h6 class="text-muted text-uppercase small fw-bold">Candidate Details</h6>
+                        <p class="mb-1"><strong>Name:</strong> {{ booking.student.full_name }}</p>
+                        <p class="mb-1"><strong>Student ID:</strong> #{{ booking.student.id }}</p>
+                        <p class="mb-1"><strong>Username:</strong> {{ booking.student.username }}</p>
+                        <p class="mb-1"><strong>Email:</strong> {{ booking.student.email }}</p>
+                        <p class="mb-0"><strong>Department:</strong> {{ booking.student.department or 'N/A' }}</p>
+                    </div>
+                    <div class="col-md-6 text-md-end mt-3 mt-md-0">
+                        <h6 class="text-muted text-uppercase small fw-bold">Examination Details</h6>
+                        <p class="mb-1"><strong>Course:</strong> {{ booking.slot.examination.course.code }} - {{ booking.slot.examination.course.name }}</p>
+                        <p class="mb-1"><strong>Examination:</strong> {{ booking.slot.examination.name }} (ID #{{ booking.slot.examination.id }})</p>
+                        <p class="mb-1"><strong>Type:</strong> {{ booking.slot.examination.exam_type }}</p>
+                        <p class="mb-1"><strong>Date & Time:</strong> {{ booking.slot.slot_date }} | {{ booking.slot.start_time }} - {{ booking.slot.end_time }}</p>
+                        <p class="mb-0"><strong>Evaluated By:</strong> {{ booking.slot.examiner.full_name }}</p>
+                    </div>
+                </div>
+
+                {% if booking.scores %}
+                <h6 class="text-muted text-uppercase small fw-bold mb-2">Rubric Performance Breakdown</h6>
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">#</th>
+                                <th scope="col">Evaluation Criterion</th>
+                                <th scope="col">Description</th>
+                                <th scope="col" class="text-center">Weightage</th>
+                                <th scope="col" class="text-center">Max Marks</th>
+                                <th scope="col" class="text-center">Marks Awarded</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for score in booking.scores %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td class="fw-semibold">{{ score.rubric.criterion_name }}</td>
+                                <td class="small text-muted">{{ score.rubric.description or '-' }}</td>
+                                <td class="text-center">{{ score.rubric.weightage }}%</td>
+                                <td class="text-center">{{ score.rubric.max_marks }}</td>
+                                <td class="text-center fw-bold text-primary">{{ score.marks_obtained }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+
+                <div class="row align-items-center bg-light p-3 rounded mb-4">
+                    <div class="col-md-7">
+                        <h6 class="mb-1 fw-bold">Examiner Remarks & Feedback:</h6>
+                        <p class="mb-0 text-muted">{{ booking.remarks or 'No additional remarks provided.' }}</p>
+                    </div>
+                    <div class="col-md-5 text-md-end mt-3 mt-md-0">
+                        <div class="small text-muted text-uppercase">Total Score Awarded</div>
+                        <div class="fs-2 fw-bold text-success">
+                            {{ booking.total_marks }} <span class="fs-5 text-muted">/ {{ booking.slot.examination.max_marks }}</span>
+                        </div>
+                        <div class="badge bg-primary">
+                            {% if booking.slot.examination.max_marks > 0 %}
+                                {{ ((booking.total_marks / booking.slot.examination.max_marks) * 100) | round(1) }}%
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center d-print-none pt-2">
+                    <a href="{{ url_for('main.student_dashboard') if session.get('role') == 'Student' else url_for('main.admin_dashboard') }}" class="btn btn-outline-secondary">
+                        &larr; Back to Dashboard
+                    </a>
+                    <button type="button" onclick="window.print()" class="btn btn-primary">
+                        Print / Download Scorecard
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
